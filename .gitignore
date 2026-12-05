@@ -1,4 +1,94 @@
-# Local .terraform directories
+##############################################################################
+# .gitignore
+#
+# Split into two halves:
+#   1. Security-sensitive paths — things that must never enter Git history
+#      (credentials, keys, state, tfvars, plan output). The pre-commit hook
+#      (scripts/verify.sh) enforces the same list at commit time.
+#   2. Generated build/test/profiling artifacts — produced by the Makefile.
+##############################################################################
+
+# ── 1. Security-sensitive: credentials & key material ─────────────────────────
+
+# Local environment files (.env, .env.prod, …) frequently hold AWS keys.
+# Only the documented template is committable.
+.env
+.env.*
+!.env.example
+
+# Private keys and certificate bundles of any format this repo can produce
+# (KMS CSR exports, IRSA/OIDC material, kubeconfig client certs).
+*.pem
+*.key
+*.p12
+*.pfx
+*.ppk
+*.der
+id_rsa*
+id_ed25519*
+*.kubeconfig
+kubeconfig
+kubeconfig.*
+.aws/
+credentials
+credentials.*
+*.secret
+*.secrets
+
+# ── 1. Security-sensitive: Terraform state & variable files ───────────────────
+
+# .tfstate files (contain resource attributes, ARNs, sometimes secrets).
+# `*.tfstate.*` also covers terraform.tfstate.backup.
+*.tfstate
+*.tfstate.*
+
+# Ignore override files as they are usually used to override resources locally
+# and so are not checked in
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# Exclude all .tfvars files, which are likely to contain sensitive data, such as
+# password, private keys, and other secrets. These should not be part of version
+# control as they are data points which are potentially sensitive and subject
+# to change depending to the environment.
+#
+# This deliberately covers environments/{dev,staging,prod}/terraform.tfvars as
+# well: those files are per-account config (state bucket names, alert emails)
+# and are local-only today, even though README.md shows them in the tree. To
+# share a template, commit a *.tfvars.example file instead — `*.tfvars` does not
+# match a name ending in `.example`, so it is committable by construction.
+# scripts/verify.sh enforces the same rule at commit time.
+*.tfvars
+*.tfvars.json
+
+# tf/terraform.tfvars is the local, per-developer copy of the tracked
+# tf/terraform.tfvars.example and stays ignored (the negation above only
+# re-includes environments/).
+
+# Plan output: binary plan files can embed resolved secret values and full
+# resource attributes. `terraform plan -out=tfplan` and Makefile plan runs
+# must never be committed.
+tfplan
+*.tfplan
+*.plan
+plan.out
+plan.bin
+out.tfplan
+
+# Transient lock info written during `terraform apply`
+.terraform.tfstate.lock.info
+
+# Crash logs may include variable values from the failing run
+crash.log
+crash.*.log
+
+# CLI configuration files (may contain registry credentials / tokens)
+.terraformrc
+terraform.rc
+
+# Local .terraform directories (provider binaries + module cache)
 .terraform/
 
 # Provider lock files for shared child modules. HashiCorp recommends committing
@@ -7,44 +97,34 @@
 # validated against.
 modules/*/.terraform.lock.hcl
 
-# .tfstate files
-*.tfstate
-*.tfstate.*
+# ── 2. Generated build, test, coverage and profiling artifacts ────────────────
 
-# Crash log files
-crash.log
-crash.*.log
+# Everything the Makefile generates lands here (`make clean` removes it).
+build/
 
-# Exclude all .tfvars files, which are likely to contain sensitive data, such as
-# password, private keys, and other secrets. These should not be part of version
-# control as they are data points which are potentially sensitive and subject
-# to change depending on the environment.
-*.tfvars
-*.tfvars.json
+# Direct Go toolchain outputs that escape build/ when a tool is run by hand:
+# *.prof = pprof CPU/heap/block/mutex profiles, *.test = compiled test binaries.
+*.prof
+*.test
+coverage.out
+coverage.html
+*.coverprofile
 
-# Ignore override files as they are usually used to override resources locally and so
-# are not checked in
-override.tf
-override.tf.json
-*_override.tf
-*_override.tf.json
+# NOTE: fuzzing is deliberately NOT ignored. New crashers land in
+# test/testdata/fuzz/<FuzzName>/crash-* and seed inputs in …/<FuzzName>/, and
+# Go treats both as regression tests — they must be committed. Only the Go
+# build cache (outside the repo) is transient.
 
-# Ignore transient lock info files created by terraform apply
-.terraform.tfstate.lock.info
+# Security/quality scanner reports (they quote the findings, i.e. the vuln)
+*.sarif
+*.sarif.json
+checkov-results/
+trivy-results/
 
-# Include override files you do wish to add to version control using negated pattern
-# !example_override.tf
+# ── 3. Local tooling / editor noise ───────────────────────────────────────────
 
-# Include tfplan files to ignore the plan output of command: terraform plan -out=tfplan
-# example: *tfplan*
+# Include override files you do wish to add to version control using negated
+# pattern:  !example_override.tf
 
-# Ignore CLI configuration files
-.terraformrc
-terraform.rc
-
-# Optional: ignore graph output files generated by `terraform graph`
-# *.dot
-
-# Optional: ignore plan files saved before destroying Terraform configuration
-# Uncomment the line below if you want to ignore planout files.
-# planout
+# local tool config
+opencode.json
