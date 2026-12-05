@@ -60,6 +60,11 @@ output "kms_key_arn" {
   sensitive   = true
 }
 
+output "kms_key_rotation_period_in_days" {
+  description = "Automatic rotation period for the KMS key (days)."
+  value       = module.kms.rotation_period_in_days
+}
+
 output "alb_controller_role_arn" {
   description = "IRSA ARN for the AWS Load Balancer Controller."
   value       = module.irsa.alb_controller_role_arn

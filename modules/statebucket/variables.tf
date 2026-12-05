@@ -29,6 +29,28 @@ variable "access_log_bucket" {
   default     = ""
 }
 
+variable "noncurrent_version_expiration_days" {
+  description = "Days after which noncurrent object versions expire."
+  type        = number
+  default     = 90
+
+  validation {
+    condition     = var.noncurrent_version_expiration_days >= 1
+    error_message = "noncurrent_version_expiration_days must be >= 1."
+  }
+}
+
+variable "noncurrent_version_retention" {
+  description = "Number of newer noncurrent versions to retain."
+  type        = number
+  default     = 5
+
+  validation {
+    condition     = var.noncurrent_version_retention >= 1
+    error_message = "noncurrent_version_retention must be >= 1."
+  }
+}
+
 variable "tags" {
   description = "Map of tags to apply to all resources."
   type        = map(string)

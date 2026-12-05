@@ -10,6 +10,7 @@ module "kms" {
 
   cluster_name            = var.cluster_name
   deletion_window_in_days = var.kms_deletion_window_in_days
+  rotation_period_in_days = var.kms_rotation_period_in_days
   tags                    = local.common_tags
 }
 

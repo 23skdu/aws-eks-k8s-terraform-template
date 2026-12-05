@@ -11,6 +11,17 @@ variable "aws_region" {
   default     = "us-east-1"
 }
 
+variable "aws_sts_endpoint" {
+  description = "Custom endpoint for the AWS STS service. Leave empty to use the default regional endpoint. Useful behind PrivateLink/DNS filtering and for the credential-free unit tests."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.aws_sts_endpoint == "" || can(regex("^https?://", var.aws_sts_endpoint))
+    error_message = "aws_sts_endpoint must be empty or an http(s):// URL."
+  }
+}
+
 variable "cluster_name" {
   description = "Name of the EKS cluster and prefix for all associated resources."
   type        = string
@@ -43,6 +54,17 @@ variable "kms_deletion_window_in_days" {
   description = "Number of days before KMS key deletion (7-30)."
   type        = number
   default     = 7
+}
+
+variable "kms_rotation_period_in_days" {
+  description = "KMS key rotation period in days (90-2560). PQC-ready KEK hygiene."
+  type        = number
+  default     = 90
+
+  validation {
+    condition     = var.kms_rotation_period_in_days >= 90 && var.kms_rotation_period_in_days <= 2560
+    error_message = "kms_rotation_period_in_days must be between 90 and 2560."
+  }
 }
 
 # ── State Bucket ──────────────────────────────────────────────────────────────

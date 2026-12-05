@@ -7,10 +7,13 @@ data "aws_caller_identity" "current" {}
 data "aws_region" "current" {}
 
 resource "aws_kms_key" "eks" {
-  description             = "CMK for ${var.cluster_name} EKS secrets and EBS volumes"
-  deletion_window_in_days = var.deletion_window_in_days
-  enable_key_rotation     = true
-  multi_region            = false
+  description              = "CMK for ${var.cluster_name} EKS secrets and EBS volumes"
+  deletion_window_in_days  = var.deletion_window_in_days
+  enable_key_rotation      = true
+  rotation_period_in_days  = var.rotation_period_in_days
+  key_usage                = var.key_usage
+  customer_master_key_spec = var.key_spec
+  multi_region             = false
 
   policy = jsonencode({
     Version = "2012-10-17"

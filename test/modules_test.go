@@ -40,6 +40,7 @@ func TestUnitKMSModule(t *testing.T) {
 		Vars: map[string]interface{}{
 			"cluster_name":            "test-kms",
 			"deletion_window_in_days": 7,
+			"rotation_period_in_days": 90,
 		},
 		NoColor: true,
 	}
@@ -55,10 +56,12 @@ func TestUnitStateBucketModule(t *testing.T) {
 	opts := &terraform.Options{
 		TerraformDir: "../modules/statebucket",
 		Vars: map[string]interface{}{
-			"bucket_name":       "test-eks-tf-state-123",
-			"lock_table_name":   "test-eks-lock",
-			"kms_key_arn":       "arn:aws:kms:us-east-1:123456789012:key/test-key-id",
-			"access_log_bucket": "",
+			"bucket_name":                        "test-eks-tf-state-123",
+			"lock_table_name":                    "test-eks-lock",
+			"kms_key_arn":                        "arn:aws:kms:us-east-1:123456789012:key/test-key-id",
+			"access_log_bucket":                  "",
+			"noncurrent_version_expiration_days": 90,
+			"noncurrent_version_retention":       5,
 		},
 		NoColor: true,
 	}
@@ -150,6 +153,44 @@ func TestUnitKMSDeletionWindowBounds(t *testing.T) {
 				Vars: map[string]interface{}{
 					"cluster_name":            "test-kms",
 					"deletion_window_in_days": tc.days,
+					"rotation_period_in_days": 90,
+				},
+				NoColor: true,
+			}
+
+			exitCode := terraform.InitAndPlanWithExitCodeContext(t, t.Context(), opts)
+			if tc.wantErr {
+				assert.NotEqual(t, 0, exitCode)
+			} else {
+				assert.Equal(t, 0, exitCode)
+			}
+		})
+	}
+}
+
+// TestUnitKMSRotationPeriodBounds verifies KMS rotation period validation.
+func TestUnitKMSRotationPeriodBounds(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name    string
+		days    int
+		wantErr bool
+	}{
+		{"below_min", 89, true},
+		{"at_min", 90, false},
+		{"at_max", 2560, false},
+		{"above_max", 2561, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			opts := &terraform.Options{
+				TerraformDir: "../modules/kms",
+				Vars: map[string]interface{}{
+					"cluster_name":            "test-kms",
+					"deletion_window_in_days": 7,
+					"rotation_period_in_days": tc.days,
 				},
 				NoColor: true,
 			}

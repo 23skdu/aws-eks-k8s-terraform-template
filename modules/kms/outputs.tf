@@ -16,3 +16,8 @@ output "alias_arn" {
   description = "ARN of the KMS key alias."
   value       = aws_kms_alias.eks.arn
 }
+
+output "rotation_period_in_days" {
+  description = "Automatic rotation period for the KMS key."
+  value       = aws_kms_key.eks.rotation_period_in_days
+}

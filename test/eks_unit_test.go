@@ -134,6 +134,17 @@ func TestUnitKubernetesVersionValidation(t *testing.T) {
 	assert.NotEqual(t, 0, exitCode, "expected non-zero exit code for invalid kubernetes_version format")
 }
 
+// TestUnitKMSRotationPeriodValidation ensures invalid rotation period is rejected.
+func TestUnitKMSRotationPeriodValidation(t *testing.T) {
+	t.Parallel()
+
+	opts := defaultTerraformOptions(t)
+	opts.Vars["kms_rotation_period_in_days"] = 30
+
+	exitCode := terraform.InitAndPlanWithExitCodeContext(t, t.Context(), opts)
+	assert.NotEqual(t, 0, exitCode, "expected non-zero exit code for invalid kms_rotation_period_in_days")
+}
+
 // TestUnitAvailabilityZonesMinCount ensures that fewer than 2 AZs is rejected.
 func TestUnitAvailabilityZonesMinCount(t *testing.T) {
 	t.Parallel()
