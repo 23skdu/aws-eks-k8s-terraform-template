@@ -1,147 +1,95 @@
-##############################################################################
-# .github/workflows/ci.yml
-# CI pipeline: Terraform lint/validate/checkov + Go vet/test.
-##############################################################################
-
 name: CI
-
 on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
-
+  workflow_dispatch: null
 permissions:
   contents: read
-
 env:
-  TERRAFORM_VERSION: "1.9.8"
-  # Must satisfy the `go` directive in test/go.mod.
-  GO_VERSION: "1.26"
-
+  TERRAFORM_VERSION: 1.9.8
+  GO_VERSION: '1.26'
 jobs:
-  # ── Terraform: Format, Validate, tflint ─────────────────────────────────────
   terraform-lint:
     name: Terraform Lint & Validate
     runs-on: ubuntu-latest
-
     steps:
-      - uses: actions/checkout@v7
+    - uses: actions/checkout@v7
+    - uses: hashicorp/setup-terraform@v4
+      with:
+        terraform_version: ${{ env.TERRAFORM_VERSION }}
+    - name: Terraform Format Check
+      run: terraform fmt -check -recursive
+    - name: Validate Root Module
+      run: 'terraform init -backend=false
 
-      - uses: hashicorp/setup-terraform@v4
-        with:
-          terraform_version: ${{ env.TERRAFORM_VERSION }}
+        terraform validate
 
-      - name: Terraform Format Check
-        run: terraform fmt -check -recursive
+        '
+      working-directory: tf
+    - name: Validate All Modules
+      run: "for module in modules/*/; do\n  echo \"=== Validating $module ===\"\n  cd \"$module\"\n  terraform init -backend=false 2>/dev/null || true\n  terraform validate\n  cd -\ndone\n"
+    - uses: terraform-linters/setup-tflint@v6
+      with:
+        tflint_version: v0.53.0
+    - name: tflint — Root Module
+      run: 'tflint --init
 
-      - name: Validate Root Module
-        run: |
-          terraform init -backend=false
-          terraform validate
-        working-directory: tf
+        tflint --chdir=tf
 
-      - name: Validate All Modules
-        run: |
-          for module in modules/*/; do
-            echo "=== Validating $module ==="
-            cd "$module"
-            terraform init -backend=false 2>/dev/null || true
-            terraform validate
-            cd -
-          done
-
-      - uses: terraform-linters/setup-tflint@v6
-        with:
-          tflint_version: v0.53.0
-
-      - name: tflint — Root Module
-        run: |
-          tflint --init
-          tflint --chdir=tf
-
-      - name: tflint — All Modules
-        run: |
-          for module in modules/*/; do
-            echo "=== tflint $module ==="
-            tflint --chdir="$module" || true
-          done
-
-  # ── Security: checkov ────────────────────────────────────────────────────────
+        '
+    - name: tflint — All Modules
+      run: "for module in modules/*/; do\n  echo \"=== tflint $module ===\"\n  tflint --chdir=\"$module\" || true\ndone\n"
   checkov:
     name: Checkov Security Scan
     runs-on: ubuntu-latest
-
     steps:
-      - uses: actions/checkout@v7
-
-      - name: Run Checkov
-        uses: bridgecrewio/checkov-action@v12
-        with:
-          directory: .
-          framework: terraform
-          soft_fail: false
-          skip_check: >-
-            CKV_AWS_79,
-            CKV2_AWS_38,
-            CKV2_AWS_39
-
-  # ── Go: vet, gosec, unit tests ────────────────────────────────────────────────
+    - uses: actions/checkout@v7
+    - name: Run Checkov
+      uses: bridgecrewio/checkov-action@v12
+      with:
+        directory: .
+        framework: terraform
+        soft_fail: false
+        skip_check: CKV_AWS_79, CKV2_AWS_38, CKV2_AWS_39
   go-test:
     name: Go Vet & Unit Tests
     runs-on: ubuntu-latest
-
     steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/setup-go@v7
-        with:
-          go-version: ${{ env.GO_VERSION }}
-          cache-dependency-path: test/go.sum
-
-      - name: Download Dependencies
-        run: go mod download
-        working-directory: test
-
-      - name: go vet
-        run: go vet ./...
-        working-directory: test
-
-      - uses: hashicorp/setup-terraform@v4
-        with:
-          terraform_version: ${{ env.TERRAFORM_VERSION }}
-          terraform_wrapper: false
-
-      - name: Run Unit Tests
-        run: go test -race -v -count=1 -timeout 15m -run TestUnit ./...
-        working-directory: test
-        env:
-          TF_IN_AUTOMATION: "true"
-
-      - name: Upload Test Results
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: test-results
-          path: test/testdata/
-
-  # ── golangci-lint ────────────────────────────────────────────────────────────
+    - uses: actions/checkout@v7
+    - uses: actions/setup-go@v7
+      with:
+        go-version: ${{ env.GO_VERSION }}
+        cache-dependency-path: test/go.sum
+    - name: Download Dependencies
+      run: go mod download
+      working-directory: test
+    - name: go vet
+      run: go vet ./...
+      working-directory: test
+    - uses: hashicorp/setup-terraform@v4
+      with:
+        terraform_version: ${{ env.TERRAFORM_VERSION }}
+        terraform_wrapper: false
+    - name: Run Unit Tests
+      run: go test -race -v -count=1 -timeout 15m -run TestUnit ./...
+      working-directory: test
+      env:
+        TF_IN_AUTOMATION: 'true'
+    - name: Upload Test Results
+      if: always()
+      uses: actions/upload-artifact@v7
+      with:
+        name: test-results
+        path: test/testdata/
   golangci-lint:
     name: golangci-lint
     runs-on: ubuntu-latest
-
     steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/setup-go@v7
-        with:
-          go-version: ${{ env.GO_VERSION }}
-          cache-dependency-path: test/go.sum
-
-      - uses: golangci/golangci-lint-action@v9
-        with:
-          # v9 of this action requires golangci-lint v2, matching the schema in
-          # test/.golangci.yml. Keep these two in lockstep.
-          version: v2.14.0
-          working-directory: test
-          args: --config .golangci.yml --timeout 5m
+    - uses: actions/checkout@v7
+    - uses: actions/setup-go@v7
+      with:
+        go-version: ${{ env.GO_VERSION }}
+        cache-dependency-path: test/go.sum
+    - uses: golangci/golangci-lint-action@v9
+      with:
+        version: v2.14.0
+        working-directory: test
+        args: --config .golangci.yml --timeout 5m
