@@ -1,5 +1,8 @@
 # Roadmap
 
+This project is released under the [Unlicense](https://unlicense.org).
+
+
 ## P1 - KMS/SSE/State Encryption Hardening (PQC-Ready Key Management)
 
 This repo is infrastructure (Terraform), not application crypto. The goal is to harden data-at-rest controls for Terraform state and cluster-adjacent storage, and make key management ready for post-quantum (PQC) hybrid envelope-encryption workflows used by applications.
